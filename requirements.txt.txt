@@ -1,0 +1,6 @@
+# Les bibliothèques Python nécessaires
+streamlit
+requests
+python-dotenv
+fpdf2
+supabase
