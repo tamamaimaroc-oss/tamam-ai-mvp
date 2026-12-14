@@ -15,6 +15,15 @@ st.set_page_config(page_title="TAMAM AI - Facturation & Devis", page_icon="📄"
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 supabase: Client = create_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_KEY"))
 
+if "session" in st.session_state and st.session_state["session"] is not None:
+    try:
+        supabase.auth.set_session(
+            st.session_state["session"].access_token,
+            st.session_state["session"].refresh_token
+        )
+    except Exception:
+        pass
+
 def appeler_gemini_direct(prompt_texte):
     modeles = ["gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]
     derniere_erreur = ""
@@ -88,6 +97,8 @@ def creer_pdf(profil, doc_data, numero_doc):
 
 if "user" not in st.session_state:
     st.session_state["user"] = None
+if "session" not in st.session_state:
+    st.session_state["session"] = None
 
 st.title("📄 TAMAM AI")
 if st.session_state["user"] is None:
@@ -104,6 +115,7 @@ if st.session_state["user"] is None:
                 try:
                     res = supabase.auth.sign_in_with_password({"email": email_login.strip(), "password": pass_login})
                     st.session_state["user"] = res.user
+                    st.session_state["session"] = res.session
                     st.rerun()
                 except Exception as e:
                     st.error(f"Erreur de connexion : {e}")
@@ -143,7 +155,13 @@ if st.session_state["user"] is None:
                                 }
                             }
                         })
-                        st.success("✅ Compte créé ! Vérifiez votre boîte e-mail (et vos spams) pour cliquer sur le lien de confirmation, puis connectez-vous.")
+                        if res.session:
+                            st.session_state["user"] = res.user
+                            st.session_state["session"] = res.session
+                            st.success("✅ Compte créé avec succès !")
+                            st.rerun()
+                        else:
+                            st.success("✅ Compte créé ! Vérifiez votre boîte e-mail pour confirmer votre compte, puis connectez-vous.")
                     except Exception as e:
                         st.error(f"Erreur lors de l'inscription : {e}")
 else:
@@ -171,6 +189,7 @@ else:
     if st.sidebar.button("🚪 Se déconnecter"):
         supabase.auth.sign_out()
         st.session_state["user"] = None
+        st.session_state["session"] = None
         st.rerun()
 
     st.subheader("✨ Créer un Devis ou une Facture")
@@ -214,22 +233,25 @@ else:
         service_final = st.text_input("Prestation", value=str(doc.get("service", "")))
 
         if st.button("💾 Valider, Enregistrer et Préparer le PDF", type="primary"):
-            numero_doc = f"2026-{len(docs) + 1:03d}"
-            supabase.table("documents").insert({
-                "user_id": user_id,
-                "numero_doc": numero_doc,
-                "type_doc": type_final,
-                "client_nom": client_final,
-                "client_ice": ice_client_final,
-                "service_description": service_final,
-                "montant_dh": montant_final
-            }).execute()
-            
-            doc_final = {"type_doc": type_final, "client": client_final, "ice_client": ice_client_final, "service": service_final, "montant_dh": montant_final}
-            st.session_state["pdf_pret"] = creer_pdf(profil, doc_final, numero_doc)
-            st.session_state["pdf_nom"] = f"{type_final.lower()}_{numero_doc}_{client_final.replace(' ', '_')}.pdf"
-            st.success("✅ Document enregistré dans votre base de données !")
-            st.rerun()
+            try:
+                numero_doc = f"2026-{len(docs) + 1:03d}"
+                supabase.table("documents").insert({
+                    "user_id": user_id,
+                    "numero_doc": numero_doc,
+                    "type_doc": type_final,
+                    "client_nom": client_final,
+                    "client_ice": ice_client_final,
+                    "service_description": service_final,
+                    "montant_dh": montant_final
+                }).execute()
+                
+                doc_final = {"type_doc": type_final, "client": client_final, "ice_client": ice_client_final, "service": service_final, "montant_dh": montant_final}
+                st.session_state["pdf_pret"] = creer_pdf(profil, doc_final, numero_doc)
+                st.session_state["pdf_nom"] = f"{type_final.lower()}_{numero_doc}_{client_final.replace(' ', '_')}.pdf"
+                st.success("✅ Document enregistré dans votre base de données !")
+                st.rerun()
+            except Exception as e:
+                st.error(f"Erreur lors de l'enregistrement : {e}")
 
     if "pdf_pret" in st.session_state:
         st.download_button("📥 Télécharger le PDF généré", data=st.session_state["pdf_pret"], file_name=st.session_state["pdf_nom"], mime="application/pdf")
