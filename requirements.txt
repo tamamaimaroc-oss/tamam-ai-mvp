@@ -4,3 +4,4 @@ requests
 python-dotenv
 fpdf2
 supabase
+num2words
