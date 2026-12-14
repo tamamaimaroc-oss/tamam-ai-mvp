@@ -129,21 +129,21 @@ if st.session_state["user"] is None:
                     st.error("⚠️ Veuillez remplir tous les champs obligatoires (Email, Nom et Mot de passe de 6 caractères min.).")
                 else:
                     try:
-                        res = supabase.auth.sign_up({"email": email_reg.strip(), "password": pass_reg})
-                        user_id = res.user.id
-                        supabase.table("profiles").insert({
-                            "id": user_id,
+                        res = supabase.auth.sign_up({
                             "email": email_reg.strip(),
-                            "nom_entreprise": nom_reg.strip(),
-                            "ice": ice_reg.strip(),
-                            "ville": ville_reg,
-                            "telephone": tel_reg.strip(),
-                            "secteur_activite": secteur_reg,
-                            "consentement_offres_halal": consentement
-                        }).execute()
-                        st.session_state["user"] = res.user
-                        st.success("✅ Compte créé avec succès !")
-                        st.rerun()
+                            "password": pass_reg,
+                            "options": {
+                                "data": {
+                                    "nom_entreprise": nom_reg.strip(),
+                                    "ice": ice_reg.strip(),
+                                    "ville": ville_reg,
+                                    "telephone": tel_reg.strip(),
+                                    "secteur_activite": secteur_reg,
+                                    "consentement_offres_halal": consentement
+                                }
+                            }
+                        })
+                        st.success("✅ Compte créé ! Vérifiez votre boîte e-mail (et vos spams) pour cliquer sur le lien de confirmation, puis connectez-vous.")
                     except Exception as e:
                         st.error(f"Erreur lors de l'inscription : {e}")
 else:
